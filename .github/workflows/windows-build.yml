@@ -17,12 +17,12 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Build Windows release executable
+      - name: Compile release app
         run: cargo build --release
-      - name: Upload Creator OS executable
+      - name: Upload Windows executable
         uses: actions/upload-artifact@v4
         with:
-          name: creator-os-windows-x64
+          name: Creator-OS-Windows-x64
           path: target/release/creator-os.exe
           if-no-files-found: error
           retention-days: 14

@@ -65,7 +65,7 @@ impl Default for CreatorApp {
             receiver: None,
             draft_title: String::new(),
             draft_platform: "Instagram".into(),
-            drafts: Vec::new(),
+            drafts: load_drafts(),
         }
     }
 }
@@ -73,6 +73,26 @@ impl Default for CreatorApp {
 fn config_path() -> Option<PathBuf> {
     let root = std::env::var_os("APPDATA").map(PathBuf::from)?;
     Some(root.join("CreatorOS").join("config.json"))
+}
+
+fn drafts_path() -> Option<PathBuf> {
+    let root = std::env::var_os("APPDATA").map(PathBuf::from)?;
+    Some(root.join("CreatorOS").join("drafts.json"))
+}
+
+fn load_drafts() -> Vec<String> {
+    drafts_path()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn save_drafts(drafts: &[String]) -> Result<(), String> {
+    let path = drafts_path().ok_or("Windows APPDATA folder was not found")?;
+    let parent = path.parent().ok_or("Invalid drafts path")?;
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let json = serde_json::to_string_pretty(drafts).map_err(|e| e.to_string())?;
+    fs::write(path, json).map_err(|e| e.to_string())
 }
 
 fn load_settings() -> Settings {
@@ -247,6 +267,20 @@ impl CreatorApp {
                 .hint_text("Your generated script will appear here. You can edit it freely.")
                 .desired_rows(14)
                 .desired_width(f32::INFINITY));
+            ui.add_space(8.0);
+            if ui.add_enabled(!self.generated.trim().is_empty(), egui::Button::new("＋  Save script to planner")).clicked() {
+                let title = self.generated.lines().next().unwrap_or("AI-generated script").trim();
+                let preview = if title.chars().count() > 90 {
+                    title.chars().take(90).collect::<String>()
+                } else {
+                    title.to_string()
+                };
+                self.drafts.push(format!("{}  ·  {}", self.draft_platform, preview));
+                self.status = match save_drafts(&self.drafts) {
+                    Ok(()) => "Script saved to your local planner.".into(),
+                    Err(e) => format!("Draft created, but could not save it: {e}"),
+                };
+            }
         });
     }
 
@@ -266,6 +300,10 @@ impl CreatorApp {
                 });
             if ui.button("＋  Save draft").clicked() && !self.draft_title.trim().is_empty() {
                 self.drafts.push(format!("{}  ·  {}", self.draft_platform, self.draft_title.trim()));
+                self.status = match save_drafts(&self.drafts) {
+                    Ok(()) => "Draft saved on this computer.".into(),
+                    Err(e) => format!("Draft added for this session, but could not save it: {e}"),
+                };
                 self.draft_title.clear();
             }
         });

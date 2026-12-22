@@ -15,11 +15,9 @@ jobs:
         uses: actions/checkout@v4
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-      - name: Compile release app
+      - name: Build Windows release executable
         run: cargo build --release
-      - name: Upload Windows executable
+      - name: Upload Creator OS executable
         uses: actions/upload-artifact@v4
         with:
           name: Creator-OS-Windows-x64

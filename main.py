@@ -60,10 +60,29 @@ class AIWorker(QThread):
             if not text: raise ValueError("Groq returned an empty response.")
             self.ok.emit(text)
         except urllib.error.HTTPError as e:
-            try: detail=json.loads(e.read().decode()).get("error",{}).get("message",str(e))
-            except Exception: detail=str(e)
-            self.error.emit(f"Groq error ({e.code}): {detail}")
-        except Exception as e: self.error.emit(f"Could not reach Groq: {e}")
+            raw = ""
+            try:
+                raw = e.read().decode("utf-8", errors="replace").strip()
+            except Exception:
+                pass
+            detail = ""
+            try:
+                payload = json.loads(raw) if raw else {}
+                err = payload.get("error", {}) if isinstance(payload, dict) else {}
+                detail = err.get("message", "") if isinstance(err, dict) else str(err)
+            except Exception:
+                pass
+            if not detail:
+                detail = raw or str(e)
+            request_id = e.headers.get("x-request-id", "") if e.headers else ""
+            diagnostic = f"Groq HTTP {e.code} ({e.reason})\\n{detail[:1800]}"
+            if request_id:
+                diagnostic += f"\\nRequest ID: {request_id}"
+            self.error.emit(diagnostic)
+        except urllib.error.URLError as e:
+            self.error.emit(f"Network error: {e.reason}")
+        except Exception as e:
+            self.error.emit(f"{type(e).__name__}: {e}")
 
 def tag(text, name="muted"):
     x=QLabel(text); x.setObjectName(name); return x
